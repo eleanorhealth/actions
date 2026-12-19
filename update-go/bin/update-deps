@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-# Updates all direct dependencies in go.mod to their latest versions and
-# optionally bumps the Go version (go.mod, Dockerfile, .tool-versions).
+# Updates all direct dependencies and the modules of tool directives in go.mod to their latest
+# versions and optionally bumps the Go version (go.mod, Dockerfile, .tool-versions).
 #
 # Environment variables (set by the workflow from detect-go-version outputs):
 #   NEEDS_GO_UPDATE  - "true" to bump the Go version
@@ -34,6 +34,13 @@ NOW=$(date -u +%s)
 # Collect direct (non-indirect) dependencies as "path version" lines using go mod edit -json.
 # This is reliable and avoids fragile text parsing of go.mod.
 DIRECTS=$(go mod edit -json "$GO_MOD" | jq -r '.Require[]? | select(.Indirect != true) | "\(.Path) \(.Version)"')
+
+# Modules providing `tool` directives (go get -tool, e.g. golangci-lint, gofumpt) are recorded as
+# indirect, so the list above misses them. Add them, with the version in use, unless already there.
+if go mod edit -json "$GO_MOD" | jq -e '(.Tool // []) | length > 0' > /dev/null; then
+  TOOLS=$(go list -f '{{with .Module}}{{if .Version}}{{.Path}} {{.Version}}{{end}}{{end}}' tool | sort -u)
+  DIRECTS=$(printf '%s\n%s\n' "$DIRECTS" "$TOOLS" | awk 'NF && !seen[$1]++')
+fi
 
 # Remove pinned dependencies so they are not bumped.
 for dep in "${PINNED_DEPS[@]}"; do

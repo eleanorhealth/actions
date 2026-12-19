@@ -54,7 +54,7 @@ job's token the day it is published. Nothing to bump by hand. Set `NCU_VERSION` 
 
 ## update-go
 
-Runs `go get` for every direct dependency, bumps the Go version to the latest stable
+Runs `go get` for every direct dependency and for the module of every `tool` directive (`go get -tool`, for example golangci-lint), bumps the Go version to the latest stable
 release (minor or patch) past the [cooldown](#cooldown) in `go.mod`, `Dockerfile` (`FROM golang:`) and `.tool-versions` when they exist,
 keeps `golang:<version>` image tags in `cicd/*.yaml` in step with the `go` directive (on every run, not only when
 a new release is out), runs `go mod tidy`, and opens or refreshes one PR on `chore/update-dependencies-go`.
@@ -118,6 +118,8 @@ Empty strings fall back to the defaults, so `workflow_dispatch` inputs can be fo
 Outputs: `updated` (`true` if a PR was created or refreshed) and `pr-url`.
 
 ### golangci-lint
+
+Repositories that pin golangci-lint as a `tool` directive in `go.mod` (`go tool golangci-lint`) need none of this: the weekly update moves it like any other dependency, past the [cooldown](#cooldown).
 
 A `golangci/golangci-lint-action` step pins the linter in its `version:` input, which Dependabot does not read.
 A linter built with an older Go than the module's `go` directive refuses to run, so a Go bump breaks lint until the pin follows.
